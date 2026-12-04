@@ -1,20 +1,17 @@
-
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from backend.database.session import get_db
-from backend.models import Case
 from backend.schemas.case import (
     CaseCreate,
     CaseListResponse,
     CaseResponse,
     CaseUpdate,
 )
-from backend.services import project_service
-
+from backend.schemas.common import DeletedFilter
+from backend.services import case_service
 
 router = APIRouter(
     prefix="/cases",
@@ -31,35 +28,22 @@ def list_cases(
         pattern="^(draft|active|archived)$",
     ),
     search: str | None = Query(default=None, min_length=1, max_length=200),
+    deleted: DeletedFilter = Query(default="exclude"),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ):
-    query = select(Case)
-
-    if project_id is not None:
-        query = query.where(Case.project_id == project_id)
-
-    if status_filter:
-        query = query.where(Case.status == status_filter)
-
-    if search:
-        query = query.where(Case.title.ilike(f"%{search}%"))
-
-    count_query = select(func.count()).select_from(query.subquery())
-    total = db.scalar(count_query) or 0
-
-    query = (
-        query
-        .order_by(Case.created_at.desc())
-        .limit(limit)
-        .offset(offset)
+    items, total = case_service.list_cases(
+        db,
+        project_id=project_id,
+        status_filter=status_filter,
+        search=search,
+        deleted=deleted,
+        limit=limit,
+        offset=offset,
     )
-
-    cases = db.scalars(query).all()
-
     return CaseListResponse(
-        items=cases,
+        items=items,
         total=total,
         limit=limit,
         offset=offset,
@@ -75,71 +59,27 @@ def create_case(
     payload: CaseCreate,
     db: Session = Depends(get_db),
 ):
-    project = project_service.get_project(db, payload.project_id)
-
-    if project is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Project not found",
-        )
-
-    case = Case(**payload.model_dump())
-
-    db.add(case)
-    db.commit()
-    db.refresh(case)
-
-    return case
+    return case_service.create_case(db, payload)
 
 
 @router.get("/{case_id}", response_model=CaseResponse)
 def get_case(
     case_id: UUID,
+    include_deleted: bool = Query(default=False),
     db: Session = Depends(get_db),
 ):
-    case = db.get(Case, case_id)
-
-    if case is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Case not found",
-        )
-
-    return case
+    return case_service.require_case(db, case_id, include_deleted=include_deleted)
 
 
 @router.put("/{case_id}", response_model=CaseResponse)
+@router.patch("/{case_id}", response_model=CaseResponse, include_in_schema=False)
 def update_case(
     case_id: UUID,
     payload: CaseUpdate,
     db: Session = Depends(get_db),
 ):
-    case = db.get(Case, case_id)
-
-    if case is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Case not found",
-        )
-
-    update_data = payload.model_dump(exclude_unset=True)
-
-    if "project_id" in update_data:
-        project = project_service.get_project(db, update_data["project_id"])
-
-        if project is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Project not found",
-            )
-
-    for field, value in update_data.items():
-        setattr(case, field, value)
-
-    db.commit()
-    db.refresh(case)
-
-    return case
+    case = case_service.require_case(db, case_id)
+    return case_service.update_case(db, case, payload)
 
 
 @router.delete(
@@ -150,13 +90,13 @@ def delete_case(
     case_id: UUID,
     db: Session = Depends(get_db),
 ):
-    case = db.get(Case, case_id)
+    case = case_service.require_case(db, case_id)
+    case_service.soft_delete_case(db, case)
 
-    if case is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Case not found",
-        )
 
-    db.delete(case)
-    db.commit()
+@router.post("/{case_id}/restore", response_model=CaseResponse)
+def restore_case(
+    case_id: UUID,
+    db: Session = Depends(get_db),
+):
+    return case_service.restore_case(db, case_id)

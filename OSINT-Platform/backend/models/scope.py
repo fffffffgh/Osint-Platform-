@@ -1,6 +1,6 @@
-﻿import uuid
+import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from sqlalchemy import (
     CheckConstraint,
@@ -13,12 +13,16 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from backend.database.base import Base
+from backend.database.base import Base, SoftDeleteMixin
 
 
-class Scope(Base):
+if TYPE_CHECKING:
+    from backend.models.case import Case
+
+
+class Scope(SoftDeleteMixin, Base):
     __tablename__ = "scopes"
 
     __table_args__ = (
@@ -35,6 +39,10 @@ class Scope(Base):
             "case_id",
             "status",
         ),
+        Index(
+            "ix_scopes_deleted_at",
+            "deleted_at",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -47,6 +55,11 @@ class Scope(Base):
         UUID(as_uuid=True),
         ForeignKey("cases.id", ondelete="CASCADE"),
         nullable=False,
+    )
+
+    case: Mapped["Case"] = relationship(
+        "Case",
+        back_populates="scopes",
     )
 
     name: Mapped[str] = mapped_column(
@@ -115,4 +128,4 @@ class Scope(Base):
         nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
-)
+    )

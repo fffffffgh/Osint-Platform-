@@ -1,4 +1,3 @@
-
 import uuid
 from datetime import datetime
 from typing import Any, TYPE_CHECKING
@@ -7,18 +6,19 @@ from sqlalchemy import DateTime, Index, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from backend.database.base import Base
+from backend.database.base import Base, SoftDeleteMixin
 
 
 if TYPE_CHECKING:
     from backend.models.case import Case
 
 
-class Project(Base):
+class Project(SoftDeleteMixin, Base):
     __tablename__ = "projects"
 
     __table_args__ = (
         Index("ix_projects_created_at", "created_at"),
+        Index("ix_projects_deleted_at", "deleted_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(

@@ -1,19 +1,30 @@
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+ProjectName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+]
 
 
 class ProjectCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: ProjectName
     description: str | None = None
     settings_json: dict[str, Any] = Field(default_factory=dict)
     categories: list[str] = Field(default_factory=list)
 
 
 class ProjectUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=200)
+    name: ProjectName | None = None
     description: str | None = None
     settings_json: dict[str, Any] | None = None
     categories: list[str] | None = None
@@ -36,3 +47,11 @@ class ProjectResponse(BaseModel):
     categories: list[str]
     created_at: datetime
     updated_at: datetime
+    deleted_at: datetime | None
+
+
+class ProjectListResponse(BaseModel):
+    items: list[ProjectResponse]
+    total: int
+    limit: int
+    offset: int

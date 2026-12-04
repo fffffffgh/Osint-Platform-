@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from typing import Any, Annotated, Literal
 from uuid import UUID
@@ -55,6 +54,7 @@ class CaseResponse(BaseModel):
     metadata_json: dict[str, Any]
     created_at: datetime
     updated_at: datetime
+    deleted_at: datetime | None
 
 
 class CaseListResponse(BaseModel):

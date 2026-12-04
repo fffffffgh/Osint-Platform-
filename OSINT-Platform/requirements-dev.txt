@@ -1,0 +1,8 @@
+-r requirements.txt
+pytest>=8.0,<9.0
+# Starlette >=1.0 uses httpx2 for TestClient; httpx kept for older FastAPI/Starlette.
+httpx2>=2.0,<3.0
+httpx>=0.27,<1.0
+# Optional on Linux/macOS: spins up a real temporary PostgreSQL for integration
+# tests automatically when TEST_DATABASE_URL is not set (Windows: set TEST_DATABASE_URL).
+pgserver>=0.1.4; sys_platform != "win32"

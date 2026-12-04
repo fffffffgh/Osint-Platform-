@@ -1,4 +1,3 @@
-
 import uuid
 from datetime import datetime
 from typing import Any, TYPE_CHECKING
@@ -16,14 +15,15 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from backend.database.base import Base
+from backend.database.base import Base, SoftDeleteMixin
 
 
 if TYPE_CHECKING:
     from backend.models.project import Project
+    from backend.models.scope import Scope
 
 
-class Case(Base):
+class Case(SoftDeleteMixin, Base):
     __tablename__ = "cases"
 
     __table_args__ = (
@@ -40,6 +40,10 @@ class Case(Base):
             "ix_cases_project_id",
             "project_id",
         ),
+        Index(
+            "ix_cases_deleted_at",
+            "deleted_at",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -51,16 +55,22 @@ class Case(Base):
     project_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey(
-    "projects.id",
-    name="fk_cases_project_id_projects",
-    ondelete="RESTRICT",
-),
+            "projects.id",
+            name="fk_cases_project_id_projects",
+            ondelete="RESTRICT",
+        ),
         nullable=False,
     )
 
     project: Mapped["Project"] = relationship(
         "Project",
         back_populates="cases",
+    )
+
+    scopes: Mapped[list["Scope"]] = relationship(
+        "Scope",
+        back_populates="case",
+        passive_deletes=True,
     )
 
     title: Mapped[str] = mapped_column(

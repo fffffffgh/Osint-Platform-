@@ -142,6 +142,21 @@ body {
     box-shadow: 0 0 9px #27c98b80;
 }
 
+.status-dot.online {
+    background: var(--green);
+    box-shadow: 0 0 9px #27c98b80;
+}
+
+.status-dot.pending {
+    background: #68778b;
+    box-shadow: none;
+}
+
+.status-dot.offline {
+    background: #ff5c6c;
+    box-shadow: 0 0 9px #ff5c6c66;
+}
+
 .sidebar-footer {
     color: #536177;
     font-size: 11px;
@@ -434,6 +449,11 @@ h2 {
     background: #68778b;
 }
 
+.component-dot.offline {
+    background: #ff5c6c;
+    box-shadow: 0 0 8px #ff5c6c55;
+}
+
 .component-status {
     color: var(--green);
     font-size: 9px;
@@ -443,6 +463,73 @@ h2 {
 
 .pending-text {
     color: #8290a3;
+}
+
+.offline-text {
+    color: #ff7b88;
+}
+
+/* Recent cases & audit list */
+
+.case-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.case-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #0e1724;
+}
+
+.case-list-item:hover {
+    border-color: #35557a;
+    background: var(--panel-hover);
+}
+
+.case-list-main {
+    min-width: 0;
+}
+
+.case-list-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.case-list-meta {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+}
+
+.case-badge {
+    flex-shrink: 0;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 6px;
+    background: #1b3558;
+    color: #74adff;
+}
+
+.case-badge.status-active {
+    background: #173d34;
+    color: #36d69b;
+}
+
+.case-badge.status-archived {
+    background: #232c3a;
+    color: #91a0b5;
 }
 
 /* Activity */

@@ -1,2 +1,28 @@
+# Environment & secrets
 .env
+.env.*
+!.env.example
 .venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local runtime data (raw results, backups, exports)
+data/
+backups/
+exports/
+*.log

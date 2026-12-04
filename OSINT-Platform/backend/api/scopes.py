@@ -1,19 +1,23 @@
-
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
-from sqlalchemy.exc import SQLAlchemyError
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from backend.database.session import get_db
-from backend.models import Case, Scope
+from backend.schemas.common import DeletedFilter
 from backend.schemas.scope import (
     ScopeCreate,
     ScopeListResponse,
     ScopeResponse,
+    ScopeStatusUpdate,
     ScopeUpdate,
 )
+from backend.schemas.target import (
+    ScopeCheckRequest,
+    ScopeCheckResponse,
+    ScopeIssueResponse,
+)
+from backend.services import scope_service
 
 router = APIRouter(tags=["Scopes"])
 
@@ -28,23 +32,7 @@ def create_scope(
     payload: ScopeCreate,
     db: Session = Depends(get_db),
 ):
-    case = db.get(Case, case_id)
-    if case is None:
-        raise HTTPException(status_code=404, detail="Case not found")
-
-    scope = Scope(case_id=case_id, **payload.model_dump())
-
-    try:
-        db.add(scope)
-        db.commit()
-        db.refresh(scope)
-        return scope
-    except SQLAlchemyError:
-        db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to create scope",
-        )
+    return scope_service.create_scope(db, case_id, payload)
 
 
 @router.get(
@@ -53,29 +41,20 @@ def create_scope(
 )
 def list_scopes(
     case_id: UUID,
+    deleted: DeletedFilter = Query(default="exclude"),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ):
-    case = db.get(Case, case_id)
-    if case is None:
-        raise HTTPException(status_code=404, detail="Case not found")
-
-    base_query = select(Scope).where(Scope.case_id == case_id)
-
-    total = db.scalar(
-        select(func.count()).select_from(base_query.subquery())
-    ) or 0
-
-    scopes = db.scalars(
-        base_query
-        .order_by(Scope.created_at.desc())
-        .limit(limit)
-        .offset(offset)
-    ).all()
-
+    items, total = scope_service.list_scopes(
+        db,
+        case_id,
+        deleted=deleted,
+        limit=limit,
+        offset=offset,
+    )
     return ScopeListResponse(
-        items=scopes,
+        items=items,
         total=total,
         limit=limit,
         offset=offset,
@@ -88,58 +67,75 @@ def list_scopes(
 )
 def get_scope(
     scope_id: UUID,
+    include_deleted: bool = Query(default=False),
     db: Session = Depends(get_db),
 ):
-    scope = db.get(Scope, scope_id)
-
-    if scope is None:
-        raise HTTPException(status_code=404, detail="Scope not found")
-
-    return scope
+    return scope_service.require_scope(
+        db, scope_id, include_deleted=include_deleted
+    )
 
 
 @router.put(
     "/scopes/{scope_id}",
     response_model=ScopeResponse,
 )
+@router.patch(
+    "/scopes/{scope_id}",
+    response_model=ScopeResponse,
+    include_in_schema=False,
+)
 def update_scope(
     scope_id: UUID,
     payload: ScopeUpdate,
     db: Session = Depends(get_db),
 ):
-    scope = db.get(Scope, scope_id)
+    scope = scope_service.require_scope(db, scope_id)
+    return scope_service.update_scope(db, scope, payload)
 
-    if scope is None:
-        raise HTTPException(status_code=404, detail="Scope not found")
 
-    update_data = payload.model_dump(exclude_unset=True)
+@router.patch(
+    "/scopes/{scope_id}/status",
+    response_model=ScopeResponse,
+)
+def change_scope_status(
+    scope_id: UUID,
+    payload: ScopeStatusUpdate,
+    db: Session = Depends(get_db),
+):
+    scope = scope_service.require_scope(db, scope_id)
+    return scope_service.change_scope_status(db, scope, payload)
 
-    new_starts_at = update_data.get("starts_at", scope.starts_at)
-    new_expires_at = update_data.get("expires_at", scope.expires_at)
 
-    if (
-        new_starts_at is not None
-        and new_expires_at is not None
-        and new_expires_at <= new_starts_at
-    ):
-        raise HTTPException(
-            status_code=422,
-            detail="expires_at must be later than starts_at",
-        )
-
-    for field, value in update_data.items():
-        setattr(scope, field, value)
-
-    try:
-        db.commit()
-        db.refresh(scope)
-        return scope
-    except SQLAlchemyError:
-        db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to update scope",
-        )
+@router.post(
+    "/scopes/{scope_id}/check",
+    response_model=ScopeCheckResponse,
+)
+def check_scope(
+    scope_id: UUID,
+    payload: ScopeCheckRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Dry-run check: explains whether a tool/target may run under this scope.
+    Never launches collection.
+    """
+    scope = scope_service.require_scope(db, scope_id)
+    target = payload.target
+    evaluation = scope_service.check_scope(
+        scope,
+        tool_name=payload.tool_name,
+        target_type=target.type if target else None,
+        target_value=target.value if target else None,
+    )
+    return ScopeCheckResponse(
+        scope_id=scope.id,
+        allowed=evaluation.allowed,
+        status=evaluation.status,
+        effective_status=evaluation.effective_status,
+        checked_at=evaluation.checked_at,
+        reasons=[ScopeIssueResponse(**vars(r)) for r in evaluation.reasons],
+        warnings=[ScopeIssueResponse(**vars(w)) for w in evaluation.warnings],
+    )
 
 
 @router.delete(
@@ -150,17 +146,13 @@ def delete_scope(
     scope_id: UUID,
     db: Session = Depends(get_db),
 ):
-    scope = db.get(Scope, scope_id)
+    scope = scope_service.require_scope(db, scope_id)
+    scope_service.soft_delete_scope(db, scope)
 
-    if scope is None:
-        raise HTTPException(status_code=404, detail="Scope not found")
 
-    try:
-        db.delete(scope)
-        db.commit()
-    except SQLAlchemyError:
-        db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to delete scope",
-        )
+@router.post("/scopes/{scope_id}/restore", response_model=ScopeResponse)
+def restore_scope(
+    scope_id: UUID,
+    db: Session = Depends(get_db),
+):
+    return scope_service.restore_scope(db, scope_id)

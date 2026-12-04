@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import urllib.error
 import urllib.parse
@@ -9,7 +10,7 @@ import urllib.request
 from datetime import datetime
 
 
-BASE_URL = "http://127.0.0.1:8000"
+BASE_URL = os.environ.get("OSINT_BASE_URL", "http://127.0.0.1:8000")
 TIMEOUT = 10
 PAGE_SIZE = 100
 
@@ -119,11 +120,15 @@ def main():
 
     required_routes = [
         ("/api/health", "get"),
+        ("/api/system/status", "get"),
+        ("/api/audit", "get"),
         ("/api/projects/", "get"),
         ("/api/cases", "get"),
         ("/api/cases/{case_id}", "get"),
         ("/api/cases/{case_id}/scopes", "get"),
         ("/api/scopes/{scope_id}", "get"),
+        ("/api/scopes/{scope_id}/status", "patch"),
+        ("/api/scopes/{scope_id}/check", "post"),
     ]
 
     for path, method in required_routes:
@@ -141,13 +146,42 @@ def main():
     # Health
     status, health, error = request("/api/health")
 
-    health_ok = (
-        status == 200
+    backend_alive = (
+        status in (200, 503)
         and isinstance(health, dict)
-        and health.get("status") == "ok"
+        and health.get("status") in ("ok", "degraded")
+    )
+    report(
+        "Backend liveness",
+        backend_alive,
+        f"HTTP {status}, status={health.get('status')}" if backend_alive else str(error),
     )
 
-    report("Backend health", health_ok, str(health or error))
+    components = health.get("components", {}) if isinstance(health, dict) else {}
+    for component_name in ("postgres", "redis"):
+        component = components.get(component_name, {})
+        online = component.get("status") == "online"
+        latency = component.get("latency_ms")
+        detail = (
+            f"online ({latency} ms)"
+            if online
+            else f"offline — {component.get('error') or component.get('message') or 'no data'}"
+        )
+        report(f"Component {component_name}", online, detail)
+
+    # System status
+    sys_status, sys_data, sys_error = request("/api/system/status")
+    sys_ok = (
+        sys_status == 200
+        and isinstance(sys_data, dict)
+        and "resources" in sys_data
+        and "components" in sys_data
+    )
+    report(
+        "System status & resources",
+        sys_ok,
+        f"HTTP {sys_status}" if sys_ok else str(sys_error),
+    )
 
     # Projects
     projects, error = get_all("/api/projects/")

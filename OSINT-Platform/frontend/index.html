@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -43,17 +42,25 @@
                 </a>
 
                 <a href="#" class="nav-item">
-                    <span>◉</span> Результаты
+                    <span>◉</span> Сбор данных
                 </a>
 
                 <a href="#" class="nav-item">
                     <span>⌬</span> Граф связей
+                </a>
+
+                <a href="#" class="nav-item">
+                    <span>▦</span> Полная информация
                 </a>
             </nav>
 
             <div class="nav-label tools-label">ИНСТРУМЕНТЫ</div>
 
             <nav class="navigation">
+                <a href="#" class="nav-item">
+                    <span>▤</span> Проекты
+                </a>
+
                 <a href="#" class="nav-item">
                     <span>⌕</span> Модули
                 </a>
@@ -65,15 +72,19 @@
                 <a href="#" class="nav-item">
                     <span>▥</span> Отчёты
                 </a>
+
+                <a href="#" class="nav-item">
+                    <span>⚙</span> Настройки
+                </a>
             </nav>
 
             <div class="sidebar-bottom">
-                <div class="connection-status">
-                    <span class="status-dot"></span>
-                    Backend подключён
+                <div class="connection-status" id="backend-connection-status">
+                    <span class="status-dot pending" id="backend-connection-dot"></span>
+                    <span id="backend-connection-text">Проверка связи...</span>
                 </div>
 
-                <div class="sidebar-footer">
+                <div class="sidebar-footer" id="sidebar-version">
                     OSINT Platform v0.1.0
                 </div>
             </div>
@@ -88,12 +99,12 @@
                 </div>
 
                 <div class="topbar-right">
-                    <div class="system-indicator">
-                        <span class="status-dot"></span>
-                        Система активна
+                    <div class="system-indicator" id="system-indicator">
+                        <span class="status-dot pending" id="system-indicator-dot"></span>
+                        <span id="system-indicator-text">Проверка системы</span>
                     </div>
 
-                    <div class="user-avatar">OP</div>
+                    <div class="user-avatar" title="Локальный пользователь">OP</div>
                 </div>
             </header>
 
@@ -120,8 +131,8 @@
                             <span>Всего расследований</span>
                             <span class="stat-icon blue">◈</span>
                         </div>
-                        <div class="stat-value">0</div>
-                        <div class="stat-description">Созданные дела</div>
+                        <div class="stat-value" id="stat-cases">—</div>
+                        <div class="stat-description">Активные (не удалённые) дела</div>
                     </div>
 
                     <div class="stat-card">
@@ -129,8 +140,8 @@
                             <span>Активные задачи</span>
                             <span class="stat-icon cyan">⌘</span>
                         </div>
-                        <div class="stat-value">0</div>
-                        <div class="stat-description">Выполняющиеся операции</div>
+                        <div class="stat-value" id="stat-jobs">0</div>
+                        <div class="stat-description">Job Engine — Этап 3</div>
                     </div>
 
                     <div class="stat-card">
@@ -138,8 +149,8 @@
                             <span>Собранные данные</span>
                             <span class="stat-icon purple">◉</span>
                         </div>
-                        <div class="stat-value">0</div>
-                        <div class="stat-description">Полученные записи</div>
+                        <div class="stat-value" id="stat-records">0</div>
+                        <div class="stat-description">Data Layer — Этап 2</div>
                     </div>
 
                     <div class="stat-card">
@@ -147,8 +158,8 @@
                             <span>Подключённые модули</span>
                             <span class="stat-icon green">⌬</span>
                         </div>
-                        <div class="stat-value">0</div>
-                        <div class="stat-description">Доступные инструменты</div>
+                        <div class="stat-value" id="stat-modules">0</div>
+                        <div class="stat-description">Connector Layer — Этап 5</div>
                     </div>
 
                 </div>
@@ -175,15 +186,17 @@
                                 <p>Недавно созданные дела</p>
                             </div>
 
-                            <span class="panel-counter">0 записей</span>
+                            <span class="panel-counter" id="cases-counter">0 записей</span>
                         </div>
 
-                        <div class="empty-state">
+                        <div id="recent-cases-list" class="case-list" hidden></div>
+
+                        <div class="empty-state" id="cases-empty-state">
                             <div class="empty-icon">◈</div>
-                            <h3>Расследований пока нет</h3>
-                            <p>
-                                Создай первое расследование,
-                                чтобы начать работу.
+                            <h3 id="cases-empty-title">Расследований пока нет</h3>
+                            <p id="cases-empty-text">
+                                Создай первое расследование через Swagger (/docs)
+                                или API, чтобы начать работу.
                             </p>
                         </div>
                     </section>
@@ -195,38 +208,39 @@
                                 <h3>Состояние системы</h3>
                                 <p>Основные компоненты</p>
                             </div>
+                            <span class="panel-counter" id="resources-summary"></span>
                         </div>
 
                         <div class="component-row">
                             <div class="component-info">
-                                <span class="component-dot online"></span>
+                                <span class="component-dot pending" id="dot-backend"></span>
                                 FastAPI Backend
                             </div>
-                            <span class="component-status">ONLINE</span>
+                            <span class="component-status pending-text" id="status-backend">CHECKING</span>
                         </div>
 
                         <div class="component-row">
                             <div class="component-info">
-                                <span class="component-dot pending"></span>
+                                <span class="component-dot pending" id="dot-postgres"></span>
                                 PostgreSQL
                             </div>
-                            <span class="component-status pending-text">NOT CONNECTED</span>
+                            <span class="component-status pending-text" id="status-postgres">CHECKING</span>
                         </div>
 
                         <div class="component-row">
                             <div class="component-info">
-                                <span class="component-dot pending"></span>
+                                <span class="component-dot pending" id="dot-redis"></span>
                                 Redis
                             </div>
-                            <span class="component-status pending-text">NOT CONNECTED</span>
+                            <span class="component-status pending-text" id="status-redis">CHECKING</span>
                         </div>
 
                         <div class="component-row">
                             <div class="component-info">
-                                <span class="component-dot pending"></span>
+                                <span class="component-dot pending" id="dot-workers"></span>
                                 Background Workers
                             </div>
-                            <span class="component-status pending-text">NOT CONFIGURED</span>
+                            <span class="component-status pending-text" id="status-workers">NOT CONFIGURED</span>
                         </div>
                     </section>
 
@@ -237,16 +251,19 @@
                     <div class="panel-header">
                         <div>
                             <h3>Журнал активности</h3>
-                            <p>События приложения</p>
+                            <p>Последние события аудита</p>
                         </div>
+                        <span class="panel-counter" id="audit-counter"></span>
                     </div>
 
-                    <div class="log-entry">
-                        <span class="log-indicator"></span>
-                        <span class="log-message">
-                            OSINT Platform успешно запущена
-                        </span>
-                        <span class="log-time" id="current-time"></span>
+                    <div id="activity-log-entries">
+                        <div class="log-entry">
+                            <span class="log-indicator"></span>
+                            <span class="log-message">
+                                Интерфейс запущен, ожидание данных аудита...
+                            </span>
+                            <span class="log-time" id="current-time"></span>
+                        </div>
                     </div>
                 </section>
 
